@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1f3d2b">
+<title>Christmas Lyrics</title>
+<meta name="claude:search" content="A phone-friendly Christmas carol songbook for a party sing-along. A home screen lists the songs with a search box; tapping one opens its lyrics with choruses set apart, A-/A+ text size buttons, and previous/next song links. Green header, warm paper background, serif lyrics, dark mode."><style>
+  :root {
+    --bg: #fbf6ee; --card: #ffffff; --ink: #2a2118; --muted: #7a6c5d;
+    --accent: #b3262e; --green: #1f3d2b; --line: #e8dccb;
+    --lyric-size: 22px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme=light]) { --bg: #14110e; --card: #1f1a15; --ink: #f3ebdf; --muted: #a3957f;
+            --accent: #ff7a7a; --green: #0f2217; --line: #3a3128; }
+  }
+  :root[data-theme=dark] { --bg: #14110e; --card: #1f1a15; --ink: #f3ebdf; --muted: #a3957f;
+            --accent: #ff7a7a; --green: #0f2217; --line: #3a3128; }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font-family: Georgia, "Iowan Old Style", "Times New Roman", serif; line-height: 1.5; }
+  header { background: var(--green); color: #fff; padding: 28px 20px 22px; text-align: center; }
+  header h1 { margin: 0; font-size: 1.7rem; letter-spacing: .02em; }
+  header p { margin: 6px 0 0; opacity: .8; font-size: .95rem; font-style: italic; }
+  main { max-width: 640px; margin: 0 auto; padding: 16px; }
+  .search { width: 100%; font: inherit; font-size: 1rem; padding: 12px 14px; margin-bottom: 14px;
+            border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); }
+  .list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+  .list a { display: flex; align-items: center; justify-content: space-between; gap: 10px;
+            padding: 18px 18px; background: var(--card); border: 1px solid var(--line);
+            border-radius: 14px; color: var(--ink); text-decoration: none; font-size: 1.15rem; }
+  .list a::after { content: "›"; color: var(--accent); font-size: 1.6rem; line-height: 1; }
+  .list a:active { background: var(--line); }
+  .empty { color: var(--muted); text-align: center; padding: 20px; }
+  /* song view */
+  .bar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 8px;
+         background: var(--green); color: #fff; padding: 10px 12px; }
+  .bar a, .bar button { font: inherit; color: #fff; background: rgba(255,255,255,.14); border: 0;
+         border-radius: 10px; padding: 10px 14px; text-decoration: none; cursor: pointer; min-width: 44px; }
+  .bar .spacer { flex: 1; }
+  .bar button { font-weight: 700; }
+  .bar .size-label { font-size: .8rem; opacity: .8; }
+  .song h2 { text-align: center; font-size: 1.6rem; margin: 22px 0 18px; }
+  .stanza { margin: 0 0 1.4em; font-size: var(--lyric-size); line-height: 1.45; }
+  .stanza .label { display: block; font-size: .6em; text-transform: uppercase; letter-spacing: .12em;
+                   color: var(--accent); font-weight: 700; margin-bottom: .2em; }
+  .vnum { color: var(--accent); font-weight: 700; margin-right: .15em; }
+  .stanza.chorus { padding-left: 14px; border-left: 4px solid var(--accent); font-style: italic; }
+  .nav { display: flex; justify-content: space-between; gap: 10px; margin: 30px 0 40px; }
+  .nav a { flex: 1; text-align: center; padding: 14px; background: var(--card); border: 1px solid var(--line);
+           border-radius: 12px; color: var(--ink); text-decoration: none; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+
+<div id="home">
+  <header>
+    <h1>🎄 Christmas Lyrics</h1>
+    <p>Tap a song to see the words</p>
+  </header>
+  <main>
+    <input class="search" id="search" type="search" placeholder="Search songs…" aria-label="Search songs">
+    <ul class="list" id="list"></ul>
+    <div class="empty hidden" id="empty">No songs match.</div>
+  </main>
+</div>
+
+<div id="song" class="hidden">
+  <div class="bar">
+    <a href="#" id="back">‹ Songs</a>
+    <span class="spacer"></span>
+    <span class="size-label">Text</span>
+    <button id="smaller" aria-label="Smaller text">A−</button>
+    <button id="bigger" aria-label="Larger text">A+</button>
+  </div>
+  <main class="song">
+    <h2 id="song-title"></h2>
+    <div id="song-body"></div>
+    <div class="nav"><a id="prev" href="#"></a><a id="next" href="#"></a></div>
+  </main>
+</div>
+
+<script src="songs.js"></script>
+<script>
+(function () {
+  const $ = id => document.getElementById(id);
+  const MIN = 16, MAX = 44, STEP = 2;
+  let size = 22;
+  try { size = parseInt(localStorage.getItem("lyricSize"), 10) || 22; } catch (e) {}
+
+  function applySize() {
+    size = Math.max(MIN, Math.min(MAX, size));
+    document.documentElement.style.setProperty("--lyric-size", size + "px");
+    try { localStorage.setItem("lyricSize", size); } catch (e) {}
+  }
+  applySize();
+  $("smaller").onclick = () => { size -= STEP; applySize(); };
+  $("bigger").onclick = () => { size += STEP; applySize(); };
+
+  const sorted = SONGS.slice().sort((a, b) => a.title.localeCompare(b.title));
+
+  function esc(s) { return s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+
+  function renderList(filter) {
+    const q = (filter || "").trim().toLowerCase();
+    const items = sorted.filter(s => s.title.toLowerCase().includes(q));
+    $("list").innerHTML = items.map(s =>
+      `<li><a href="#${s.id}">${esc(s.title)}</a></li>`).join("");
+    $("empty").classList.toggle("hidden", items.length > 0);
+  }
+  $("search").addEventListener("input", e => renderList(e.target.value));
+
+  function renderSong(song) {
+    $("song-title").textContent = song.title;
+    const stanzas = song.lyrics.trim().split(/\n\s*\n/);
+    let verse = 0;
+    $("song-body").innerHTML = stanzas.map(block => {
+      const lines = block.split("\n").map(l => l.trim()).filter(Boolean).map(esc);
+      let label = "";
+      const m = lines[0].match(/^\[(.+)\]$/);
+      if (m) { label = m[1]; lines.shift(); }
+      else if (song.verseNumbers !== false) lines[0] = `<span class="vnum">${++verse}.</span> ` + lines[0];
+      const cls = /chorus|refrain/i.test(label) ? "stanza chorus" : "stanza";
+      return `<p class="${cls}">${label ? `<span class="label">${esc(label)}</span>` : ""}${lines.join("<br>")}</p>`;
+    }).join("");
+    const i = sorted.indexOf(song);
+    const prev = sorted[i - 1], next = sorted[i + 1];
+    const p = $("prev"), n = $("next");
+    p.style.visibility = prev ? "visible" : "hidden";
+    n.style.visibility = next ? "visible" : "hidden";
+    if (prev) { p.href = "#" + prev.id; p.textContent = "‹ " + prev.title; }
+    if (next) { n.href = "#" + next.id; n.textContent = next.title + " ›"; }
+    document.title = song.title + " · Christmas Lyrics";
+  }
+
+  function route() {
+    const id = decodeURIComponent(location.hash.slice(1));
+    const song = sorted.find(s => s.id === id);
+    $("home").classList.toggle("hidden", !!song);
+    $("song").classList.toggle("hidden", !song);
+    if (song) renderSong(song); else document.title = "Christmas Lyrics";
+    window.scrollTo(0, 0);
+  }
+  window.addEventListener("hashchange", route);
+  renderList("");
+  route();
+})();
+</script>
+</body>
+</html>
